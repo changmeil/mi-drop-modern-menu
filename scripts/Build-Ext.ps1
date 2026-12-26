@@ -1,14 +1,22 @@
-﻿# 从已安装的小米电脑管家里重建 `ext\` 目录（只在需要从零复现 / 官方大版本升级后重做时用）
-#
-# 生成内容：
-#   ext\6.0.2.47\MiSmartShare\MiDropShellExt.dll       官方 DLL 副本 + 内嵌 msix 身份（RT_MANIFEST id=2, lang=0x0409）
-#   ext\6.0.2.47\MiSmartShare\Assets\midrop_logo.ico   菜单图标
-#   ext\Launch.exe                                       转发壳（LaunchShim.cs 编译）
-#
-# 前置：本机装了小米电脑管家；已开启 Windows 开发者模式；有 .NET Framework 4 的 csc.exe。
+﻿<#
+.SYNOPSIS
+  从本机已安装的小米电脑管家里生成 ext\ 目录（Install.ps1 会在 ext\ 缺失时自动调用）。
+
+.DESCRIPTION
+  生成内容：
+    ext\6.0.2.47\MiSmartShare\MiDropShellExt.dll       官方 DLL 副本 + 内嵌 msix 身份（RT_MANIFEST id=2, lang=0x0409）
+    ext\6.0.2.47\MiSmartShare\Assets\midrop_logo.ico   菜单图标
+    ext\Launch.exe                                       转发壳（LaunchShim.cs 编译）
+
+.PARAMETER SourceRoot
+  小米电脑管家安装目录，默认 C:\Program Files\MI\XiaomiPCManager
+#>
+param(
+    [string]$SourceRoot = 'C:\Program Files\MI\XiaomiPCManager'
+)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
-$sourceRoot = 'C:\Program Files\MI\XiaomiPCManager'
+$sourceRoot = $SourceRoot
 $verName = '6.0.2.47'   # 目录名只是占位，DLL 只认“往上 3 层”这个层级
 
 # 1) 找到官方 MiSmartShare 目录（取版本号最大的那个）
@@ -21,6 +29,7 @@ $srcIco = Join-Path $verDir.FullName 'MiSmartShare\Assets\midrop_logo.ico'
 if (-not (Test-Path $srcIco)) {
     $srcIco = Get-ChildItem (Join-Path $verDir.FullName 'MiSmartShare') -Recurse -Filter 'midrop_logo.ico' | Select-Object -First 1 -ExpandProperty FullName
 }
+if (-not $srcIco) { throw "没找到 midrop_logo.ico（$($verDir.FullName)）" }
 
 $shareDir = Join-Path $root "ext\$verName\MiSmartShare"
 $assetsDir = Join-Path $shareDir 'Assets'
@@ -57,8 +66,10 @@ Copy-Item $srcIco (Join-Path $assetsDir 'midrop_logo.ico') -Force
 
 # 4) 编译 Launch.exe 转发壳（应用里没有运行时，用系统自带的 .NET Framework 4 csc 编译）
 $csc = 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+if (-not (Test-Path $csc)) { $csc = 'C:\Windows\Microsoft.NET\Framework\v4.0.30319\csc.exe' }
+if (-not (Test-Path $csc)) { throw '找不到 .NET Framework 4 的 csc.exe，无法编译 Launch.exe' }
 & $csc /nologo /optimize+ /codepage:65001 /target:winexe "/out:$root\ext\Launch.exe" "$PSScriptRoot\LaunchShim.cs"
 if ($LASTEXITCODE -ne 0) { throw "csc 编译 Launch.exe 失败" }
 
-Write-Host "完成："
+Write-Host "ext\ 已生成："
 Get-ChildItem (Join-Path $root 'ext') -Recurse -File | ForEach-Object { Write-Host ("  " + $_.FullName.Substring($root.Length + 1) + "  " + $_.Length + "B") }
