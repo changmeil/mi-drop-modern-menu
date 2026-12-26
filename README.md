@@ -1,5 +1,7 @@
 # 小米互传 · Windows 11 新版右键菜单扩展
 
+> GitHub：<https://github.com/changmeil/mi-drop-modern-menu>（`git clone` 或下载 ZIP 后双击 `安装.cmd` 即可）
+
 把「使用小米互传发送」放进 Windows 11 26H2 的**新版紧凑右键菜单**（直接显示在顶层菜单里，不是“显示更多选项”的老菜单）。
 
 ![新版右键菜单](docs/screenshot-main-menu.png)
